@@ -1,0 +1,51 @@
+{
+  "id": 5,
+  "name": "Grandmasters Legacies Immortal",
+  "shortName": "Grandmasters",
+  "source": "https://gametora.com/umamusume/races",
+  "hardCaps": {
+    "spd": 2000,
+    "sta": 2000,
+    "pwr": 2000,
+    "gut": 2000,
+    "wit": 2000,
+    "sp": 9999
+  },
+  "totalRegularTurns": 72,
+  "extendedTurns": 5,
+  "finaleTurn": 78,
+  "scenarioRaces": [
+    {
+      "turn": 24,
+      "key": "GUR",
+      "name": "Growth Race (GUR)",
+      "yearLabel": "Junior",
+      "dateLabel": "Late Dec",
+      "description": "End of Year 1 scenario race. Distance/surface follows your most-run race category so far."
+    },
+    {
+      "turn": 48,
+      "key": "WBC",
+      "name": "World Breeders' Cup (WBC)",
+      "yearLabel": "Classic",
+      "dateLabel": "Late Dec",
+      "description": "End of Year 2 scenario race. Trigger Darley Arabian (Red) Wisdom on this turn for the race bonus."
+    },
+    {
+      "turn": 72,
+      "key": "SWBC",
+      "name": "Super World Breeders' Cup (SWBC)",
+      "yearLabel": "Senior",
+      "dateLabel": "Late Dec",
+      "description": "End of Year 3 scenario race. Trigger Darley Arabian (Red) Wisdom on this turn for the race bonus."
+    },
+    {
+      "turn": 78,
+      "key": "GM",
+      "name": "Grandmasters Race",
+      "yearLabel": "Finale",
+      "dateLabel": "Extended Finale",
+      "description": "Final showdown against the Three Goddesses after 5 extended training turns."
+    }
+  ]
+}

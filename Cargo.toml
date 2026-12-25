@@ -1,0 +1,39 @@
+[workspace]
+members = [".", "scraper"]
+resolver = "2"
+
+[package]
+name = "uma-assist"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+leptos = { version = "0.6", features = ["csr"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+wasm-bindgen = "0.2"
+js-sys = "0.3"
+web-sys = { version = "0.3", features = [
+  "Window",
+  "Document",
+  "Storage",
+  "HtmlInputElement",
+  "HtmlSelectElement",
+  "HtmlTextAreaElement",
+  "HtmlAnchorElement",
+  "Blob",
+  "BlobPropertyBag",
+  "Url",
+  "Navigator",
+  "Clipboard",
+  "Event",
+  "EventTarget",
+] }
+
+[build-dependencies]
+syn = { version = "2.0", features = ["visit-mut"] }
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
