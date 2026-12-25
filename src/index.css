@@ -774,8 +774,62 @@ button {
   letter-spacing: 0.04em;
 }
 
-/* Fragment slots */
+/* Fragment slots & Fusion Pyramid */
+.pyramid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.pyramid-row {
+  width: 100%;
+  display: grid;
+  gap: 6px;
+}
+
+.pyramid-row.apex {
+  grid-template-columns: minmax(160px, 52%);
+  justify-content: center;
+}
+
+.pyramid-row.branches {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: 82%;
+}
+
+.pyramid-row.crystals {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.pyramid-node {
+  min-height: 44px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  border: 1px dashed var(--border-strong);
+  background: rgba(255, 255, 255, 0.02);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 2px;
+}
+
+.pyramid-node.filled {
+  border-style: solid;
+}
+
+.pyramid-node.apex {
+  min-height: 52px;
+}
+
 .fragment-board {
+  width: 100%;
   display: grid;
   grid-template-columns: repeat(8, 1fr);
   gap: 6px;

@@ -96,6 +96,12 @@ fn app_root() -> impl IntoView {
         snaps[t - 1].clone()
     });
 
+    let goddess_snapshot = create_memo(move |_| {
+        let snaps = snapshots.get();
+        let t = selected_turn.get().clamp(3, TOTAL_TURNS);
+        snaps[t - 1].clone()
+    });
+
     let current_turn_plan = create_memo(move |_| {
         let c = active_career.get();
         let t = selected_turn.get();
@@ -147,21 +153,67 @@ fn app_root() -> impl IntoView {
         open_turn_modal();
     });
 
-    let on_add_fragment = Callback::new(move |(goddess, stat): (GoddessId, StatKey)| {
-        let t = selected_turn.get();
-        if t < 3 {
-            return;
-        }
-        update_turn(t, Box::new(move |tp| {
-            let count = if tp.is_friendship || tp.is_objective_race { 2 } else { 1 };
-            tp.fragments_gained = (0..count)
-                .map(|_| InsightFragment {
+    let on_set_slot = Callback::new(move |(slot_idx, val): (usize, Option<(GoddessId, StatKey)>)| {
+        let cur_t = selected_turn.get().max(3);
+        let id = active_career_id.get();
+        set_careers.update(|list| {
+            let Some(c) = list.iter_mut().find(|c| c.id == id) else {
+                return;
+            };
+            let prev_burst = c
+                .turns
+                .iter()
+                .filter(|(&t, p)| t <= cur_t && p.activated_wisdom.is_some())
+                .map(|(&t, _)| t)
+                .max()
+                .unwrap_or(0);
+            let start = if prev_burst == 0 { 3 } else { prev_burst + 1 };
+
+            let mut cursor = 0usize;
+            for t in start..=cur_t {
+                if let Some(tp) = c.turns.get_mut(&t) {
+                    let main_len = tp.fragments_gained.len();
+                    if slot_idx < cursor + main_len {
+                        let local = slot_idx - cursor;
+                        if let Some((g, st)) = val {
+                            tp.fragments_gained[local] = InsightFragment {
+                                id: next_frag_id(),
+                                goddess: g,
+                                stat: st,
+                            };
+                        } else {
+                            tp.fragments_gained.remove(local);
+                        }
+                        return;
+                    }
+                    cursor += main_len;
+
+                    if tp.extra_fragment.is_some() {
+                        if slot_idx == cursor {
+                            tp.extra_fragment = val.map(|(g, st)| InsightFragment {
+                                id: next_frag_id(),
+                                goddess: g,
+                                stat: st,
+                            });
+                            return;
+                        }
+                        cursor += 1;
+                    }
+                }
+            }
+
+            if let Some((g, st)) = val {
+                let entry = c.turns.entry(cur_t).or_insert_with(|| TurnPlan::empty(cur_t));
+                entry.fragments_gained.push(InsightFragment {
                     id: next_frag_id(),
-                    goddess,
-                    stat,
-                })
-                .collect();
-        }));
+                    goddess: g,
+                    stat: st,
+                });
+            }
+        });
+        if selected_turn.get_untracked() < 3 {
+            set_selected_turn.set(3);
+        }
     });
 
     let on_activate_wisdom = Callback::new(move |goddess: GoddessId| {
@@ -568,7 +620,8 @@ fn app_root() -> impl IntoView {
                                                                 let info = gm.with_value(|g| get_turn_info(t, g));
                                                                 let plan = c.turns.get(&t);
                                                                 let is_scen = info.scenario_race.is_some();
-                                                                let action = if is_scen {
+                                                                let is_finale = t == TOTAL_TURNS;
+                                                                let action = if is_finale {
                                                                     TurnActionType::Race
                                                                 } else {
                                                                     plan.map(|p| p.action).unwrap_or(TurnActionType::Unplanned)
@@ -769,10 +822,9 @@ fn app_root() -> impl IntoView {
                     ActiveTab::Goddesses => view! {
                         <section style="max-width: 780px; width: 100%; margin: 0 auto;">
                             <GoddessPanel
-                                snapshot=current_snapshot
-                                on_add_fragment=on_add_fragment
+                                snapshot=goddess_snapshot
+                                on_set_slot=on_set_slot
                                 on_activate_wisdom=on_activate_wisdom
-                                on_clear_turn_fragments=on_clear_turn_fragments
                             />
                         </section>
                     }.into_view(),
@@ -886,19 +938,28 @@ fn app_root() -> impl IntoView {
                                         }
                                     })}
 
-                                    // Action Picker
+                                    // Action Picker (T24/T48/T72 have a regular turn BEFORE the end-of-year race; only T78 Finale is Race-only)
                                     <div>
                                         <div class="row-between" style="margin-bottom: 6px;">
-                                            <div class="dim" style="font-weight: 700; text-transform: uppercase;">"Action"</div>
-                                            {if info.scenario_race.is_some() {
-                                                view! { <span class="pill gold">"Race Only (Scenario Locked)"</span> }.into_view()
+                                            <div class="dim" style="font-weight: 700; text-transform: uppercase;">
+                                                {if t == 24 || t == 48 || t == 72 {
+                                                    "Regular Turn Action (Before Year-End Race)"
+                                                } else {
+                                                    "Action"
+                                                }}
+                                            </div>
+                                            {if t == TOTAL_TURNS {
+                                                view! { <span class="pill gold">"Race Only (Finale Locked)"</span> }.into_view()
+                                            } else if info.scenario_race.is_some() {
+                                                view! { <span class="pill gold">"Regular Turn + Year-End Race"</span> }.into_view()
                                             } else {
                                                 ().into_view()
                                             }}
                                         </div>
-                                        {if let Some(ref sr) = info.scenario_race {
-                                            let sr_name = sr.name.clone();
-                                            let sr_key = sr.key.clone();
+                                        {if t == TOTAL_TURNS {
+                                            let sr_opt = info.scenario_race.as_ref();
+                                            let sr_name = sr_opt.map(|s| s.name.clone()).unwrap_or_else(|| "Grandmasters Race".to_string());
+                                            let sr_key = sr_opt.map(|s| s.key.clone()).unwrap_or_else(|| "GM".to_string());
                                             let dom = current_snapshot.get().dominant_category;
                                             view! {
                                                 <div class="action-grid" style="grid-template-columns: 1fr;">
@@ -920,7 +981,7 @@ fn app_root() -> impl IntoView {
                                                         }
                                                     >
                                                         <span style="font-size: 16px; color: #facc15;">"♛"</span>
-                                                        <span>{format!("Race — {sr_key} ({})", sr.name)}</span>
+                                                        <span>{format!("Race — {sr_key}")}</span>
                                                     </button>
                                                 </div>
                                             }.into_view()
@@ -1143,18 +1204,18 @@ fn app_root() -> impl IntoView {
                                         <input
                                             class="input"
                                             style="flex: 1; min-width: 180px;"
-                                            placeholder={if let Some(ref sr) = info.scenario_race {
-                                                format!("Race result label (e.g. {} — 1st place)", sr.key)
+                                            placeholder={if t == TOTAL_TURNS {
+                                                "Race result label (e.g. GM — 1st place)".to_string()
                                             } else {
                                                 "Optional label (e.g. Rainbow Speed x2, Darley Event...)".to_string()
                                             }}
                                             prop:value=tp.label.clone()
                                             on:input={
-                                                let is_scen = info.scenario_race.is_some();
+                                                let is_finale = t == TOTAL_TURNS;
                                                 move |ev| {
                                                     let v = event_target_value(&ev);
                                                     update_turn(t, Box::new(move |p| {
-                                                        if is_scen {
+                                                        if is_finale {
                                                             p.action = TurnActionType::Race;
                                                         }
                                                         p.label = v;
@@ -1162,7 +1223,7 @@ fn app_root() -> impl IntoView {
                                                 }
                                             }
                                         />
-                                        {if info.scenario_race.is_none() {
+                                        {if t != TOTAL_TURNS {
                                             view! {
                                                 <button
                                                     class="btn btn-sm"
