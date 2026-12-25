@@ -221,7 +221,7 @@ fn app_root() -> impl IntoView {
                 <div style="display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px;">
                     <div class="brand" style="justify-self: start; width: 175px; justify-content: center;">
                         <img
-                            src="/assets/logo.png?v=3"
+                            src="assets/logo.png?v=3"
                             alt="Uma Assist"
                             style="height: 96px; width: auto; display: block; object-fit: contain; flex-shrink: 0; background: none; border: none; outline: none; box-shadow: none;"
                         />
