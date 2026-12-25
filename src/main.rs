@@ -218,7 +218,7 @@ fn app_root() -> impl IntoView {
         <div class="app-shell">
             // Topbar
             <header class="topbar" style="flex-direction: column; align-items: stretch; gap: 14px;">
-                <div style="display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px;">
+                <div class="topbar-top-grid" style="display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px;">
                     <div class="brand" style="justify-self: start; width: 175px; justify-content: center;">
                         <img
                             src="assets/logo.png?v=3"
@@ -227,7 +227,7 @@ fn app_root() -> impl IntoView {
                         />
                     </div>
 
-                    <div style="display: flex; flex-direction: column; align-items: center; text-align: center; gap: 5px;">
+                    <div class="topbar-title-block" style="display: flex; flex-direction: column; align-items: center; text-align: center; gap: 5px;">
                         <div class="brand-title" style="font-size: 24px; letter-spacing: -0.02em;">"Uma Assist · Grandmasters"</div>
                         <div class="brand-sub" style="justify-content: center; flex-wrap: wrap;">
                             <span>"Global Career Planner"</span>
@@ -304,8 +304,8 @@ fn app_root() -> impl IntoView {
 
                     // Larger Energy Tracker + Full Date Indicator stretched to the right corner
                     <div
-                        class="row"
-                        style="flex: 1; min-width: 340px; max-width: 560px; gap: 14px; padding: 8px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); min-height: 40px;"
+                        class="row topbar-energy-bar"
+                        style="flex: 1; min-width: 280px; max-width: 560px; gap: 14px; padding: 8px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); min-height: 40px;"
                     >
                         <div class="row" style="flex: 1; gap: 10px;">
                             <span style="font-size: 12px; font-weight: 800; color: var(--text-muted);">"EN"</span>
@@ -339,7 +339,7 @@ fn app_root() -> impl IntoView {
             // Main Content
             {move || match active_tab.get() {
                 ActiveTab::Timeline => view! {
-                    <aside class="card stack" style="max-width: 1120px; width: 100%; margin: 0 auto;">
+                    <aside class="card stack" style="width: 100%;">
                         <div class="row-between" style="flex-wrap: wrap;">
                             <div>
                                 <div class="card-title">"Grandmasters Timeline (4×6 per Year)"</div>
