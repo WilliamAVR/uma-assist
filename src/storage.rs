@@ -4,6 +4,29 @@ use web_sys::{window, Blob, BlobPropertyBag, HtmlAnchorElement, Url};
 
 const STORAGE_KEY: &str = "uma-assist-gm-careers-v1";
 const THEME_KEY: &str = "uma-assist-theme";
+const RATES_KEY: &str = "uma-assist-target-rates-v1";
+
+pub fn load_target_rates() -> [f64; 6] {
+    let defaults = [15.0, 10.0, 12.0, 8.0, 10.0, 15.0];
+    let Some(win) = window() else { return defaults };
+    if let Ok(Some(storage)) = win.local_storage() {
+        if let Ok(Some(json)) = storage.get_item(RATES_KEY) {
+            if let Ok(parsed) = serde_json::from_str::<[f64; 6]>(&json) {
+                return parsed;
+            }
+        }
+    }
+    defaults
+}
+
+pub fn save_target_rates(rates: &[f64; 6]) {
+    let Some(win) = window() else { return };
+    if let Ok(Some(storage)) = win.local_storage() {
+        if let Ok(json) = serde_json::to_string(rates) {
+            let _ = storage.set_item(RATES_KEY, &json);
+        }
+    }
+}
 
 pub fn load_theme() -> String {
     let Some(win) = window() else {

@@ -6,6 +6,7 @@ use components::action_icon::ActionIcon;
 use components::custom_select::{CustomSelect, SelectOption};
 use components::goddess_panel::GoddessPanel;
 use components::race_browser::RaceBrowser;
+use components::stat_graph::StatGraphs;
 use leptos::*;
 use models::{
     check_burst_feasibility, compute_burst_overlay, compute_timeline, format_num,
@@ -13,13 +14,17 @@ use models::{
     BurstStatus, CareerPlan, GoddessId, InsightFragment, RaceEntry, StatBlock,
     StatKey, TurnActionType, TurnPlan, TOTAL_TURNS,
 };
-use storage::{apply_and_save_theme, download_json, load_careers, load_theme, save_careers};
+use storage::{
+    apply_and_save_theme, download_json, load_careers, load_target_rates, load_theme,
+    save_careers, save_target_rates,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum ActiveTab {
     Timeline,
     Goddesses,
     Races,
+    Graphs,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -58,11 +63,16 @@ fn app_root() -> impl IntoView {
     let (rec_custom_mood, set_rec_custom_mood) = create_signal("1".to_string());
     let (rec_custom_energy, set_rec_custom_energy) = create_signal("30".to_string());
     let (theme, set_theme) = create_signal(load_theme());
+    let (target_rates, set_target_rates) = create_signal(load_target_rates());
     let is_light_theme = Signal::derive(move || theme.get() == "light");
     let last_turn_click = store_value((0usize, 0.0_f64));
 
     create_effect(move |_| {
         apply_and_save_theme(&theme.get());
+    });
+
+    create_effect(move |_| {
+        save_target_rates(&target_rates.get());
     });
 
     let open_turn_modal = move || {
@@ -382,6 +392,12 @@ fn app_root() -> impl IntoView {
                                 on:click=move |_| set_active_tab.set(ActiveTab::Races)
                             >
                                 "Races"
+                            </button>
+                            <button
+                                class=move || if active_tab.get() == ActiveTab::Graphs { "nav-tab active" } else { "nav-tab" }
+                                on:click=move |_| set_active_tab.set(ActiveTab::Graphs)
+                            >
+                                "Graphs"
                             </button>
                         </div>
                     </div>
@@ -866,6 +882,20 @@ fn app_root() -> impl IntoView {
                         on_plan_race=on_plan_race
                     />
                 }.into_view(),
+
+                ActiveTab::Graphs => {
+                    let base_stats = Signal::derive(move || active_career.get().base_stats);
+                    view! {
+                        <StatGraphs
+                            snapshots=snapshots
+                            selected_turn=selected_turn
+                            base_stats=base_stats
+                            target_rates=target_rates
+                            set_target_rates=set_target_rates
+                            is_light=is_light_theme
+                        />
+                    }.into_view()
+                }
             }}
 
             // Turn Editor Modal Popup (opened when pressing any turn in the Timeline)
