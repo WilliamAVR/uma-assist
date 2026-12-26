@@ -24,6 +24,63 @@
   --shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
 }
 
+:root[data-theme="light"] {
+  --bg: #f3f5fa;
+  --bg-elevated: #ffffff;
+  --surface: #e8ecf4;
+  --surface-hover: #dde3ef;
+  --surface-strong: #d3dbea;
+  --border: rgba(15, 23, 42, 0.14);
+  --border-strong: rgba(15, 23, 42, 0.28);
+
+  --text: #0f172a;
+  --text-muted: #475569;
+  --text-dim: #64748b;
+
+  --accent: #d97706;
+  --accent-soft: rgba(217, 119, 6, 0.14);
+  --shadow: 0 10px 28px rgba(15, 23, 42, 0.10);
+}
+
+:root[data-theme="light"] body {
+  background-image:
+    radial-gradient(ellipse 80% 50% at 15% -10%, rgba(239, 68, 68, 0.08), transparent 60%),
+    radial-gradient(ellipse 70% 50% at 85% -10%, rgba(59, 130, 246, 0.09), transparent 60%),
+    radial-gradient(ellipse 60% 45% at 50% 105%, rgba(234, 179, 8, 0.09), transparent 60%);
+}
+
+:root[data-theme="light"] .topbar {
+  background: rgba(255, 255, 255, 0.88);
+}
+
+:root[data-theme="light"] .pill.gold {
+  background: rgba(234, 179, 8, 0.18);
+  color: #a16207;
+}
+
+:root[data-theme="light"] .pill.red {
+  background: rgba(239, 68, 68, 0.14);
+  color: #b91c1c;
+}
+
+:root[data-theme="light"] .pill.blue {
+  background: rgba(59, 130, 246, 0.14);
+  color: #1d4ed8;
+}
+
+:root[data-theme="light"] .pill.green {
+  background: rgba(16, 185, 129, 0.14);
+  color: #047857;
+}
+
+:root[data-theme="light"] .turn-cell {
+  background: rgba(15, 23, 42, 0.025);
+}
+
+:root[data-theme="light"] .custom-select-option.selected {
+  color: #a16207;
+}
+
 * {
   box-sizing: border-box;
   margin: 0;

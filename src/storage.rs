@@ -3,6 +3,33 @@ use wasm_bindgen::JsCast;
 use web_sys::{window, Blob, BlobPropertyBag, HtmlAnchorElement, Url};
 
 const STORAGE_KEY: &str = "uma-assist-gm-careers-v1";
+const THEME_KEY: &str = "uma-assist-theme";
+
+pub fn load_theme() -> String {
+    let Some(win) = window() else {
+        return "dark".to_string();
+    };
+    if let Ok(Some(storage)) = win.local_storage() {
+        if let Ok(Some(val)) = storage.get_item(THEME_KEY) {
+            if val == "light" || val == "dark" {
+                return val;
+            }
+        }
+    }
+    "dark".to_string()
+}
+
+pub fn apply_and_save_theme(theme: &str) {
+    let Some(win) = window() else { return };
+    if let Ok(Some(storage)) = win.local_storage() {
+        let _ = storage.set_item(THEME_KEY, theme);
+    }
+    if let Some(doc) = win.document() {
+        if let Some(root) = doc.document_element() {
+            let _ = root.set_attribute("data-theme", theme);
+        }
+    }
+}
 
 pub fn load_careers() -> Vec<CareerPlan> {
     let Some(win) = window() else {

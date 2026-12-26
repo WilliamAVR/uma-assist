@@ -2,6 +2,7 @@ mod components;
 mod models;
 mod storage;
 
+use components::action_icon::ActionIcon;
 use components::custom_select::{CustomSelect, SelectOption};
 use components::goddess_panel::GoddessPanel;
 use components::race_browser::RaceBrowser;
@@ -12,7 +13,7 @@ use models::{
     BurstStatus, CareerPlan, GoddessId, InsightFragment, RaceEntry, StatBlock,
     StatKey, TurnActionType, TurnPlan, TOTAL_TURNS,
 };
-use storage::{download_json, load_careers, save_careers};
+use storage::{apply_and_save_theme, download_json, load_careers, load_theme, save_careers};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum ActiveTab {
@@ -49,7 +50,20 @@ fn app_root() -> impl IntoView {
     let (phase_filter, set_phase_filter) = create_signal(PhaseFilter::Junior);
     let (turn_modal_open, set_turn_modal_open) = create_signal(false);
     let (turn_modal_closing, set_turn_modal_closing) = create_signal(false);
+    let (race_drain_open, set_race_drain_open) = create_signal(false);
+    let (race_drain_custom, set_race_drain_custom) = create_signal("15".to_string());
+    let (rest_popup_open, set_rest_popup_open) = create_signal(false);
+    let (rest_custom, set_rest_custom) = create_signal("50".to_string());
+    let (rec_popup_open, set_rec_popup_open) = create_signal(false);
+    let (rec_custom_mood, set_rec_custom_mood) = create_signal("1".to_string());
+    let (rec_custom_energy, set_rec_custom_energy) = create_signal("30".to_string());
+    let (theme, set_theme) = create_signal(load_theme());
+    let is_light_theme = Signal::derive(move || theme.get() == "light");
     let last_turn_click = store_value((0usize, 0.0_f64));
+
+    create_effect(move |_| {
+        apply_and_save_theme(&theme.get());
+    });
 
     let open_turn_modal = move || {
         set_turn_modal_closing.set(false);
@@ -290,24 +304,42 @@ fn app_root() -> impl IntoView {
                         </div>
                     </div>
 
-                    <button
-                        class="btn btn-danger"
-                        style="justify-self: end; padding: 10px 20px; font-size: 13.5px; font-weight: 700; min-height: 44px;"
-                        title="Clear all turns, bursts, fragments, and reset stats/energy/mood to base"
-                        on:click=move |_| {
-                            update_career(Box::new(|c| {
-                                c.turns.clear();
-                                c.base_stats = StatBlock {
-                                    spd: 100, sta: 100, pwr: 100, gut: 100, wit: 100, sp: 120,
-                                };
-                                c.base_energy = 100;
-                                c.base_mood = 3;
-                            }));
-                            set_selected_turn.set(1);
-                        }
-                    >
-                        "Full Reset"
-                    </button>
+                    <div class="row" style="justify-self: end; gap: 8px;">
+                        <button
+                            class="btn"
+                            style="padding: 10px 14px; font-size: 13px; font-weight: 700; min-height: 44px; white-space: nowrap;"
+                            title="Switch between Dark and Light mode"
+                            on:click=move |_| {
+                                set_theme.update(|t| {
+                                    *t = if t == "dark" {
+                                        "light".to_string()
+                                    } else {
+                                        "dark".to_string()
+                                    };
+                                });
+                            }
+                        >
+                            {move || if theme.get() == "dark" { "☀ Light" } else { "☾ Dark" }}
+                        </button>
+                        <button
+                            class="btn btn-danger"
+                            style="padding: 10px 20px; font-size: 13.5px; font-weight: 700; min-height: 44px;"
+                            title="Clear all turns, bursts, fragments, and reset stats/energy/mood to base"
+                            on:click=move |_| {
+                                update_career(Box::new(|c| {
+                                    c.turns.clear();
+                                    c.base_stats = StatBlock {
+                                        spd: 100, sta: 100, pwr: 100, gut: 100, wit: 100, sp: 120,
+                                    };
+                                    c.base_energy = 100;
+                                    c.base_mood = 3;
+                                }));
+                                set_selected_turn.set(1);
+                            }
+                        >
+                            "Full Reset"
+                        </button>
+                    </div>
                 </div>
 
                 <div class="row-between" style="flex-wrap: wrap; gap: 12px;">
@@ -731,9 +763,7 @@ fn app_root() -> impl IntoView {
                                                                             <span class="turn-date" style="font-size: 9.5px;">{info.short_label}</span>
                                                                         </div>
                                                                         <div class="turn-cell-mid">
-                                                                            <span style=format!("color: {}; font-size: 12px; flex-shrink: 0;", action.color())>
-                                                                                {action.icon()}
-                                                                            </span>
+                                                                            <ActionIcon action=action is_light=is_light_theme size=13 />
                                                                             <span class="turn-cell-label">{short_title}</span>
                                                                         </div>
                                                                         <div class="turn-cell-bottom">
@@ -980,7 +1010,7 @@ fn app_root() -> impl IntoView {
                                                             }));
                                                         }
                                                     >
-                                                        <span style="font-size: 16px; color: #facc15;">"♛"</span>
+                                                        <ActionIcon action=TurnActionType::Race is_light=is_light_theme size=18 />
                                                         <span>{format!("Race — {sr_key}")}</span>
                                                     </button>
                                                 </div>
@@ -1002,10 +1032,40 @@ fn app_root() -> impl IntoView {
                                                                             if p.label.is_empty() && act != TurnActionType::Race {
                                                                                 p.label = act.label().to_string();
                                                                             }
+                                                                            match act {
+                                                                                TurnActionType::Spd => {
+                                                                                    p.energy_delta = -19;
+                                                                                    p.stat_delta = StatBlock { spd: 10, sta: 0, pwr: 3, gut: 0, wit: 0, sp: 5 };
+                                                                                }
+                                                                                TurnActionType::Sta => {
+                                                                                    p.energy_delta = -20;
+                                                                                    p.stat_delta = StatBlock { spd: 0, sta: 8, pwr: 0, gut: 6, wit: 0, sp: 5 };
+                                                                                }
+                                                                                TurnActionType::Pwr => {
+                                                                                    p.energy_delta = -20;
+                                                                                    p.stat_delta = StatBlock { spd: 0, sta: 4, pwr: 9, gut: 0, wit: 0, sp: 5 };
+                                                                                }
+                                                                                TurnActionType::Gut => {
+                                                                                    p.energy_delta = -20;
+                                                                                    p.stat_delta = StatBlock { spd: 2, sta: 0, pwr: 3, gut: 9, wit: 0, sp: 5 };
+                                                                                }
+                                                                                TurnActionType::Wit => {
+                                                                                    p.energy_delta = 5;
+                                                                                    p.stat_delta = StatBlock { spd: 2, sta: 0, pwr: 0, gut: 0, wit: 8, sp: 5 };
+                                                                                }
+                                                                                _ => {}
+                                                                            }
                                                                         }));
+                                                                        if act == TurnActionType::Race {
+                                                                            set_race_drain_open.set(true);
+                                                                        } else if act == TurnActionType::Rest {
+                                                                            set_rest_popup_open.set(true);
+                                                                        } else if act == TurnActionType::Recreation {
+                                                                            set_rec_popup_open.set(true);
+                                                                        }
                                                                     }
                                                                 >
-                                                                    <span style=format!("font-size: 16px; color: {};", act.color())>{act.icon()}</span>
+                                                                    <ActionIcon action=act is_light=is_light_theme size=18 />
                                                                     <span>{act.label()}</span>
                                                                 </button>
                                                             }
@@ -1199,63 +1259,6 @@ fn app_root() -> impl IntoView {
                                         }.into_view()
                                     }}
 
-                                    // Turn Label & Quick Presets
-                                    <div class="row" style="flex-wrap: wrap;">
-                                        <input
-                                            class="input"
-                                            style="flex: 1; min-width: 180px;"
-                                            placeholder={if t == TOTAL_TURNS {
-                                                "Race result label (e.g. GM — 1st place)".to_string()
-                                            } else {
-                                                "Optional label (e.g. Rainbow Speed x2, Darley Event...)".to_string()
-                                            }}
-                                            prop:value=tp.label.clone()
-                                            on:input={
-                                                let is_finale = t == TOTAL_TURNS;
-                                                move |ev| {
-                                                    let v = event_target_value(&ev);
-                                                    update_turn(t, Box::new(move |p| {
-                                                        if is_finale {
-                                                            p.action = TurnActionType::Race;
-                                                        }
-                                                        p.label = v;
-                                                    }));
-                                                }
-                                            }
-                                        />
-                                        {if t != TOTAL_TURNS {
-                                            view! {
-                                                <button
-                                                    class="btn btn-sm"
-                                                    on:click=move |_| {
-                                                        update_turn(t, Box::new(|p| {
-                                                            p.action = TurnActionType::Rest;
-                                                            p.label = "Rest".to_string();
-                                                            p.energy_delta = 50;
-                                                        }));
-                                                    }
-                                                >
-                                                    "Rest +50"
-                                                </button>
-                                                <button
-                                                    class="btn btn-sm"
-                                                    on:click=move |_| {
-                                                        update_turn(t, Box::new(|p| {
-                                                            p.action = TurnActionType::Recreation;
-                                                            p.label = "Recreation".to_string();
-                                                            p.energy_delta = 30;
-                                                            p.mood_delta = 1;
-                                                        }));
-                                                    }
-                                                >
-                                                    "Rec +1 Mood"
-                                                </button>
-                                            }.into_view()
-                                        } else {
-                                            ().into_view()
-                                        }}
-                                    </div>
-
                                     // GameTora Races on THIS Turn
                                     {if !turn_races.is_empty() || tp.action == TurnActionType::Race || info.scenario_race.is_some() {
                                         view! {
@@ -1434,6 +1437,294 @@ fn app_root() -> impl IntoView {
                                     </div>
                                 }
                             }}
+                        </section>
+                    </div>
+                }.into_view()
+            }}
+
+            // Race Energy Drain Popup (opens after choosing Race action)
+            {move || {
+                if !race_drain_open.get() {
+                    return ().into_view();
+                }
+                let t = selected_turn.get();
+                view! {
+                    <div
+                        class="modal-backdrop"
+                        style="z-index: 200;"
+                        on:click=move |_| set_race_drain_open.set(false)
+                        on:contextmenu=move |ev| {
+                            ev.prevent_default();
+                            set_race_drain_open.set(false);
+                        }
+                    >
+                        <section
+                            class="modal stack"
+                            style="max-width: 400px;"
+                            on:click=move |ev| ev.stop_propagation()
+                        >
+                            <div class="row-between">
+                                <div>
+                                    <div class="card-title" style="font-size: 16px;">
+                                        {format!("Race Energy Drain — Turn {t:02}")}
+                                    </div>
+                                    <div class="dim">"Non-mandatory races drain 5, 15, or 20 energy on win"</div>
+                                </div>
+                                <button
+                                    class="btn btn-sm"
+                                    on:click=move |_| set_race_drain_open.set(false)
+                                >
+                                    "×"
+                                </button>
+                            </div>
+
+                            <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;">
+                                {[(5, "-5"), (15, "-15"), (20, "-20"), (0, "0 (Mand.)")]
+                                    .into_iter()
+                                    .map(|(drain, lbl)| {
+                                        view! {
+                                            <button
+                                                class="btn"
+                                                style="font-weight: 800; padding: 10px 6px;"
+                                                on:click=move |_| {
+                                                    update_turn(t, Box::new(move |p| p.energy_delta = -drain));
+                                                    set_race_drain_open.set(false);
+                                                }
+                                            >
+                                                {lbl}
+                                            </button>
+                                        }
+                                    })
+                                    .collect_view()}
+                            </div>
+
+                            <div class="row" style="gap: 8px;">
+                                <input
+                                    class="input"
+                                    type="number"
+                                    min="0"
+                                    max="100"
+                                    placeholder="Custom energy drain..."
+                                    prop:value=race_drain_custom
+                                    on:input=move |ev| set_race_drain_custom.set(event_target_value(&ev))
+                                />
+                                <button
+                                    class="btn btn-primary"
+                                    style="white-space: nowrap;"
+                                    on:click=move |_| {
+                                        let v = race_drain_custom.get().trim().parse::<i32>().unwrap_or(0).abs();
+                                        update_turn(t, Box::new(move |p| p.energy_delta = -v));
+                                        set_race_drain_open.set(false);
+                                    }
+                                >
+                                    "Apply"
+                                </button>
+                            </div>
+                        </section>
+                    </div>
+                }.into_view()
+            }}
+
+            // Rest Recovery Popup
+            {move || {
+                if !rest_popup_open.get() {
+                    return ().into_view();
+                }
+                let t = selected_turn.get();
+                view! {
+                    <div
+                        class="modal-backdrop"
+                        style="z-index: 200;"
+                        on:click=move |_| set_rest_popup_open.set(false)
+                        on:contextmenu=move |ev| {
+                            ev.prevent_default();
+                            set_rest_popup_open.set(false);
+                        }
+                    >
+                        <section
+                            class="modal stack"
+                            style="max-width: 420px;"
+                            on:click=move |ev| ev.stop_propagation()
+                        >
+                            <div class="row-between">
+                                <div>
+                                    <div class="card-title" style="font-size: 16px;">
+                                        {format!("Rest Recovery — Turn {t:02}")}
+                                    </div>
+                                    <div class="dim">"Choose Rest outcome (+30 / +50 / +70 energy)"</div>
+                                </div>
+                                <button
+                                    class="btn btn-sm"
+                                    on:click=move |_| set_rest_popup_open.set(false)
+                                >
+                                    "×"
+                                </button>
+                            </div>
+
+                            <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;">
+                                {[(30, "+30", "Sleep Deprived"), (50, "+50", "Normal"), (70, "+70", "Well Rested")]
+                                    .into_iter()
+                                    .map(|(gain, lbl, sub)| {
+                                        view! {
+                                            <button
+                                                class="btn"
+                                                style="flex-direction: column; padding: 10px 6px; gap: 2px;"
+                                                on:click=move |_| {
+                                                    update_turn(t, Box::new(move |p| {
+                                                        p.action = TurnActionType::Rest;
+                                                        p.label = format!("Rest ({lbl})");
+                                                        p.energy_delta = gain;
+                                                    }));
+                                                    set_rest_popup_open.set(false);
+                                                }
+                                            >
+                                                <span style="font-weight: 800; font-size: 14px; color: #6ee7b7;">{lbl}</span>
+                                                <span class="dim" style="font-size: 10px;">{sub}</span>
+                                            </button>
+                                        }
+                                    })
+                                    .collect_view()}
+                            </div>
+
+                            <div class="row" style="gap: 8px;">
+                                <input
+                                    class="input"
+                                    type="number"
+                                    min="0"
+                                    max="100"
+                                    placeholder="Custom energy gain..."
+                                    prop:value=rest_custom
+                                    on:input=move |ev| set_rest_custom.set(event_target_value(&ev))
+                                />
+                                <button
+                                    class="btn btn-primary"
+                                    style="white-space: nowrap;"
+                                    on:click=move |_| {
+                                        let v = rest_custom.get().trim().parse::<i32>().unwrap_or(50);
+                                        update_turn(t, Box::new(move |p| {
+                                            p.action = TurnActionType::Rest;
+                                            p.label = format!("Rest (+{v})");
+                                            p.energy_delta = v;
+                                        }));
+                                        set_rest_popup_open.set(false);
+                                    }
+                                >
+                                    "Apply"
+                                </button>
+                            </div>
+                        </section>
+                    </div>
+                }.into_view()
+            }}
+
+            // Recreation & Pal Recreation Popup
+            {move || {
+                if !rec_popup_open.get() {
+                    return ().into_view();
+                }
+                let t = selected_turn.get();
+                view! {
+                    <div
+                        class="modal-backdrop"
+                        style="z-index: 200;"
+                        on:click=move |_| set_rec_popup_open.set(false)
+                        on:contextmenu=move |ev| {
+                            ev.prevent_default();
+                            set_rec_popup_open.set(false);
+                        }
+                    >
+                        <section
+                            class="modal stack"
+                            style="max-width: 440px;"
+                            on:click=move |ev| ev.stop_propagation()
+                        >
+                            <div class="row-between">
+                                <div>
+                                    <div class="card-title" style="font-size: 16px;">
+                                        {format!("Recreation — Turn {t:02}")}
+                                    </div>
+                                    <div class="dim">"Standard outing or custom Pal Recreation"</div>
+                                </div>
+                                <button
+                                    class="btn btn-sm"
+                                    on:click=move |_| set_rec_popup_open.set(false)
+                                >
+                                    "×"
+                                </button>
+                            </div>
+
+                            <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;">
+                                {[("Karaoke", 2, 0), ("Stroll", 1, 15), ("Shrine", 1, 30)]
+                                    .into_iter()
+                                    .map(|(name, mood, en)| {
+                                        view! {
+                                            <button
+                                                class="btn"
+                                                style="flex-direction: column; padding: 10px 6px; gap: 2px;"
+                                                on:click=move |_| {
+                                                    update_turn(t, Box::new(move |p| {
+                                                        p.action = TurnActionType::Recreation;
+                                                        p.label = name.to_string();
+                                                        p.mood_delta = mood;
+                                                        p.energy_delta = en;
+                                                    }));
+                                                    set_rec_popup_open.set(false);
+                                                }
+                                            >
+                                                <span style="font-weight: 800; font-size: 12.5px;">{name}</span>
+                                                <span class="dim" style="font-size: 10px;">
+                                                    {format!("+{mood} Mood · +{en} EN")}
+                                                </span>
+                                            </button>
+                                        }
+                                    })
+                                    .collect_view()}
+                            </div>
+
+                            <div style="border-top: 1px dashed var(--border); padding-top: 10px;" class="stack">
+                                <span class="dim" style="font-weight: 700; text-transform: uppercase;">"Pal Recreation (Custom)"</span>
+                                <div style="display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: end;">
+                                    <div class="delta-field">
+                                        <label class="dim">"MOOD Δ"</label>
+                                        <input
+                                            class="input"
+                                            type="number"
+                                            min="-2"
+                                            max="4"
+                                            prop:value=rec_custom_mood
+                                            on:input=move |ev| set_rec_custom_mood.set(event_target_value(&ev))
+                                        />
+                                    </div>
+                                    <div class="delta-field">
+                                        <label class="dim">"ENERGY Δ"</label>
+                                        <input
+                                            class="input"
+                                            type="number"
+                                            min="-100"
+                                            max="100"
+                                            prop:value=rec_custom_energy
+                                            on:input=move |ev| set_rec_custom_energy.set(event_target_value(&ev))
+                                        />
+                                    </div>
+                                    <button
+                                        class="btn btn-primary"
+                                        style="white-space: nowrap; height: 36px;"
+                                        on:click=move |_| {
+                                            let m = rec_custom_mood.get().trim().parse::<i32>().unwrap_or(0);
+                                            let e = rec_custom_energy.get().trim().parse::<i32>().unwrap_or(0);
+                                            update_turn(t, Box::new(move |p| {
+                                                p.action = TurnActionType::Recreation;
+                                                p.label = "Pal Recreation".to_string();
+                                                p.mood_delta = m;
+                                                p.energy_delta = e;
+                                            }));
+                                            set_rec_popup_open.set(false);
+                                        }
+                                    >
+                                        "Apply"
+                                    </button>
+                                </div>
+                            </div>
                         </section>
                     </div>
                 }.into_view()
