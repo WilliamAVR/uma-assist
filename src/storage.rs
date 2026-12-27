@@ -4,10 +4,10 @@ use web_sys::{window, Blob, BlobPropertyBag, HtmlAnchorElement, Url};
 
 const STORAGE_KEY: &str = "uma-assist-gm-careers-v1";
 const THEME_KEY: &str = "uma-assist-theme";
-const RATES_KEY: &str = "uma-assist-target-rates-v1";
+const RATES_KEY: &str = "uma-assist-stat-goals-v1";
 
 pub fn load_target_rates() -> [f64; 6] {
-    let defaults = [15.0, 10.0, 12.0, 8.0, 10.0, 15.0];
+    let defaults = [1500.0, 900.0, 1100.0, 600.0, 900.0, 1500.0];
     let Some(win) = window() else { return defaults };
     if let Ok(Some(storage)) = win.local_storage() {
         if let Ok(Some(json)) = storage.get_item(RATES_KEY) {

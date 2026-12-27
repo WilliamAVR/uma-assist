@@ -67,42 +67,35 @@ pub fn StatGraphs(
     view! {
         <section class="stack" style="width: 100%;">
             <div class="card stack" style="gap: 12px;">
-                <div class="card-header" style="margin-bottom: 0; flex-wrap: wrap;">
-                    <div>
-                        <div class="card-title">"Continuous Stat Graphs & Target Pace"</div>
-                        <div class="muted">"All stats on one plot. Red = under target · Blue = exact · Green = over target."</div>
-                    </div>
-                    <div class="row" style="gap: 6px; flex-wrap: wrap;">
-                        <span class="pill" style="color: #ef4444; border-color: rgba(239,68,68,0.45);">"Red = Under"</span>
-                        <span class="pill" style="color: #3b82f6; border-color: rgba(59,130,246,0.45);">"Blue = Exact"</span>
-                        <span class="pill" style="color: #22c55e; border-color: rgba(34,197,94,0.45);">"Green = Over"</span>
-                    </div>
-                </div>
-
-                // Desired average gain per turn inputs for all 6 stats
+                // Desired final goal value inputs for all 6 stats (linearly divided across 78 turns)
                 <div class="delta-grid">
                     {StatKey::ALL
                         .into_iter()
                         .enumerate()
                         .map(|(idx, key)| {
+                            let max_val = if key == StatKey::Sp { 9999.0 } else { 2000.0 };
                             view! {
                                 <div class="delta-field">
                                     <label style=format!("color: {};", key.color())>
-                                        {format!("{} / turn", key.short())}
+                                        {move || {
+                                            let g = target_rates.get()[idx];
+                                            let per_t = g / (TOTAL_TURNS as f64);
+                                            format!("{} Goal (+{per_t:.1}/t)", key.short())
+                                        }}
                                     </label>
                                     <input
                                         class="input"
                                         type="number"
-                                        step="0.5"
+                                        step="50"
                                         min="0"
-                                        max="200"
+                                        max=max_val.to_string()
                                         prop:value=move || format!("{}", target_rates.get()[idx])
                                         on:input=move |ev| {
                                             let v = event_target_value(&ev)
                                                 .trim()
                                                 .parse::<f64>()
                                                 .unwrap_or(0.0)
-                                                .clamp(0.0, 200.0);
+                                                .clamp(0.0, max_val);
                                             set_target_rates.update(|arr| arr[idx] = v);
                                         }
                                     />
@@ -159,20 +152,19 @@ pub fn StatGraphs(
                     let axis_text = if light { "#475569" } else { "#64748b" };
                     let target_stroke_alpha = if light { "0.28" } else { "0.28" };
 
-                    // Shared Y axis max across all visible stats (actual & target)
+                    // Shared Y axis max across all visible stats (actual & goal)
                     let mut raw_max = 200.0_f64;
                     for (idx, key) in StatKey::ALL.into_iter().enumerate() {
                         if !vis[idx] {
                             continue;
                         }
                         let base = bases.get(key) as f64;
-                        let rate = rates[idx];
+                        let goal = rates[idx];
                         let max_actual = snaps
                             .iter()
                             .map(|s| s.stats.get(key) as f64)
                             .fold(base, f64::max);
-                        let max_target = base + rate * (TOTAL_TURNS as f64);
-                        raw_max = raw_max.max(max_actual).max(max_target);
+                        raw_max = raw_max.max(max_actual).max(goal);
                     }
                     let y_max = ((raw_max / 100.0).ceil() * 100.0).max(200.0);
 
@@ -248,20 +240,20 @@ pub fn StatGraphs(
                                     })
                                     .collect_view()}
 
-                                // Dashed target lines for all visible stats
+                                // Dashed linear goal lines for all visible stats (goal divided evenly across 78 turns)
                                 {StatKey::ALL
                                     .into_iter()
                                     .enumerate()
                                     .filter(|(idx, _)| vis[*idx])
                                     .map(|(idx, key)| {
-                                        let base = bases.get(key) as f64;
-                                        let rate = rates[idx];
+                                        let goal = rates[idx];
+                                        let per_turn = goal / (TOTAL_TURNS as f64);
                                         let pts = format!(
                                             "{:.1},{:.1} {:.1},{:.1}",
                                             x_of(1),
-                                            y_of(base + rate * 1.0),
+                                            y_of(per_turn),
                                             x_of(TOTAL_TURNS),
-                                            y_of(base + rate * (TOTAL_TURNS as f64))
+                                            y_of(goal)
                                         );
                                         view! {
                                             <polyline
@@ -276,19 +268,19 @@ pub fn StatGraphs(
                                     })
                                     .collect_view()}
 
-                                // Actual continuous lines colored red/blue/green vs target
+                                // Actual continuous lines colored red/blue/green vs linear goal
                                 {StatKey::ALL
                                     .into_iter()
                                     .enumerate()
                                     .filter(|(idx, _)| vis[*idx])
                                     .map(|(idx, key)| {
-                                        let base = bases.get(key) as f64;
-                                        let rate = rates[idx];
+                                        let goal = rates[idx];
+                                        let per_turn = goal / (TOTAL_TURNS as f64);
                                         let segs = (1..TOTAL_TURNS)
                                             .map(|t| {
                                                 let a0 = snaps[t - 1].stats.get(key);
                                                 let a1 = snaps[t].stats.get(key);
-                                                let tgt1 = (base + rate * ((t + 1) as f64)).round() as i32;
+                                                let tgt1 = (per_turn * ((t + 1) as f64)).round() as i32;
                                                 let col = PaceStatus::from_diff(a1, tgt1).color(light);
                                                 view! {
                                                     <line
@@ -306,7 +298,7 @@ pub fn StatGraphs(
 
                                         let end_val = snaps[TOTAL_TURNS - 1].stats.get(key);
                                         let dot_val = snaps[sel - 1].stats.get(key);
-                                        let dot_tgt = (base + rate * (sel as f64)).round() as i32;
+                                        let dot_tgt = (per_turn * (sel as f64)).round() as i32;
                                         let dot_col = PaceStatus::from_diff(dot_val, dot_tgt).color(light);
 
                                         view! {
@@ -353,10 +345,10 @@ pub fn StatGraphs(
                                 .into_iter()
                                 .enumerate()
                                 .map(|(idx, key)| {
-                                    let base = bases.get(key) as f64;
-                                    let rate = rates[idx];
+                                    let goal = rates[idx];
+                                    let per_turn = goal / (TOTAL_TURNS as f64);
                                     let actual = snaps[sel - 1].stats.get(key);
-                                    let target = (base + rate * (sel as f64)).round() as i32;
+                                    let target = (per_turn * (sel as f64)).round() as i32;
                                     let diff = actual - target;
                                     let status = PaceStatus::from_diff(actual, target);
                                     let st_col = status.color(light);
